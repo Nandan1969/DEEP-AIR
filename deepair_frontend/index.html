@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>DEEPAIR — Live Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<!-- Add html2canvas and jsPDF CDN for PDF export -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  width: 100%;
+  font-family: "Segoe UI", Arial, sans-serif;
+  background: #f0f4f9;
+  color: #222;
+  overflow-x: hidden;
+}
+body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100vh;
+  box-sizing: border-box;
+}
+h2 {
+  margin: 22px 0 16px 0;
+  text-align: center;
+  font-size: 1.9rem;
+  color: #2c3e50;
+  font-weight: 700;
+}
+.card {
+  padding: 28px;
+  border-radius: 14px;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.1);
+  margin: 18px auto;
+  background: white;
+  width: 96%;
+  max-width: 1350px;
+  transition: all 0.3s ease;
+}
+.card:hover { box-shadow: 0 6px 20px rgba(0,0,0,0.15); }
+#values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 40px;
+  justify-content: center;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.val {
+  font-size: 1.6rem;
+  padding: 12px 20px;
+  border-radius: 10px;
+  color: white;
+  min-width: 150px;
+  text-align: center;
+  display: inline-block;
+  font-weight: 700;
+}
+.label { font-size: 1.1rem; color: #333; margin-bottom: 8px; display: block; }
+#lastBox {
+  background: #e0e0e0;
+  color: #111;
+  border-radius: 8px;
+  padding: 10px 18px;
+  min-width: 200px;
+  font-weight: 600;
+  display: inline-block;
+}
+#control {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  margin: 20px 0;
+}
+#startBtn {
+  width: 90px;
+  height: 90px;
+  border-radius: 50%;
+  border: none;
+  background: linear-gradient(#28a745, #218838);
+  color: white;
+  font-size: 1.1rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(40,167,69,0.25);
+  transition: all 0.3s ease;
+}
+#startBtn.stop {
+  background: linear-gradient(#ff4d4d, #e60000);
+  box-shadow: 0 6px 18px rgba(230,0,0,0.3);
+}
+#startBtn:disabled { opacity: .6; cursor: not-allowed; }
+#startBtn.blink-restart {
+  background: linear-gradient(#ff0000, #e60000);
+  animation: blinkBtn 0.6s linear 5;
+}
+@keyframes blinkBtn {
+  0%,100% { filter: brightness(1); }
+  35% { filter: brightness(1.8); }
+  50% { filter: brightness(0.3);}
+}
+#savePdfBtn {
+  display: inline-block;
+  margin: 0 0 18px 0;
+  padding: 13px 22px;
+  font-size: 1.09rem;
+  font-weight: 700;
+  background: #1976d2;
+  color: white;
+  border: none;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: background 0.2s;
+  box-shadow: 0 3px 9px rgba(25,118,210,0.08);
+}
+#savePdfBtn:active { background: #115293; }
+#timer {
+  font-weight: 700;
+  margin-top: 6px;
+  color: #222;
+  font-size: 1.1rem;
+}
+#warning {
+  padding: 16px;
+  border-radius: 10px;
+  color: white;
+  margin: 10px auto;
+  display: none;
+  max-width: 800px;
+  font-size: 1.2rem;
+  text-align: center;
+}
+.chart-card {
+  background: linear-gradient(135deg, #e3f2fd, #bbdefb);
+  border: 1px solid #cfd8dc;
+}
+canvas {
+  width: 100% !important;
+  height: 420px !important;
+}
+#result-section {
+  width: 96%;
+  max-width: 1350px;
+  margin: 25px auto;
+  overflow: visible;
+}
+#result-section table {
+  width: 100%;
+  border-collapse: collapse;
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 0 18px rgba(0,0,0,0.12);
+}
+#result-section th, #result-section td {
+  padding: 18px 14px;
+  text-align: center;
+  border-bottom: 1px solid #eee;
+  font-size: 1.2rem;
+}
+#result-section th {
+  background: #2c3e50;
+  color: white;
+  font-weight: 600;
+}
+#result-section tr:last-child td { border-bottom: none; }
+.marked { animation: blinkRow .65s ease-in-out 3; }
+@keyframes blinkRow {
+  0%,100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.02); opacity: 0.9; }
+}
+.green-glow { box-shadow: 0 0 22px 5px rgba(0,255,0,0.35); background: #eaffea !important; }
+.yellow-glow { box-shadow: 0 0 22px 5px rgba(255,255,0,0.35); background: #fffbea !important; }
+.orange-glow { box-shadow: 0 0 22px 5px rgba(255,165,0,0.35); background: #fff5e6 !important; }
+.red-glow { box-shadow: 0 0 22px 5px rgba(255,0,0,0.35); background: #ffecec !important; }
+.purple-glow { box-shadow: 0 0 22px 5px rgba(128,0,128,0.35); background: #fbf0ff !important; }
+.small-muted {
+  font-size: 1rem;
+  color: #666;
+  margin-top: 6px;
+}
+#modeSelect {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  font-weight: 600;
+  font-size: 1.1rem;
+}
+#modeSelect input { margin-left: 4px; margin-right: 2px; }
+</style>
+</head>
+<body>
+
+<h2>DEEPAIR — Real-time Air Quality Dashboard</h2>
+<div id="warning" class="card"></div>
+
+<div id="control" class="card">
+  <div id="modeSelect">
+    Mode:
+    <label><input type="radio" name="mode" value="manual" checked> Manual</label>
+    <label><input type="radio" name="mode" value="auto"> Auto</label>
+  </div>
+  <div style="display:flex; gap:25px; flex-wrap:wrap; justify-content:center; align-items:center;">
+    <button id="startBtn" title="">START</button>
+    <div id="timer" class="small-muted">Time Left: 15s</div>
+  </div>
+</div>
+
+<!-- Save PDF button -->
+<button id="savePdfBtn">Save as PDF</button>
+
+<!-- Wrap export section to make PDF capture easier -->
+<div id="exportpdf">
+  <div class="card" id="values">
+    <div>
+      <span class="label">Measured PM2.5</span>
+      <span id="pm25" class="val" style="background:#666">—</span>
+    </div>
+    <div>
+      <span class="label">Measured PM10</span>
+      <span id="pm10" class="val" style="background:#666">—</span>
+    </div>
+    <div>
+      <span class="label">Predicted Next PM2.5</span>
+      <span id="pred" class="val" style="background:#666">—</span>
+    </div>
+    <div>
+      <span class="label">Last Update</span>
+      <span id="lastBox"><span id="last">—</span></span>
+    </div>
+  </div>
+
+  <div class="card chart-card">
+    <canvas id="chartCanvas"></canvas>
+  </div>
+
+  <div id="result-section" class="card">
+    <table id="resultTable">
+      <thead>
+        <tr>
+          <th>Condition</th>
+          <th>PM2.5 Range (µg/m³)</th>
+          <th>Advice</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr id="row-green"><td style="color:green;font-weight:700">Very Good</td><td>0 – 12</td><td>Healthy</td></tr>
+        <tr id="row-yellow"><td style="color:goldenrod;font-weight:700">Good</td><td>12 – 35</td><td>Acceptable</td></tr>
+        <tr id="row-orange"><td style="color:orange;font-weight:700">Moderate</td><td>35 – 55</td><td>Be Cautious</td></tr>
+        <tr id="row-red"><td style="color:red;font-weight:700">Unhealthy</td><td>55 – 150</td><td>Reduce Outdoor Activity</td></tr>
+        <tr id="row-purple"><td style="color:purple;font-weight:700">Hazardous</td><td>151+</td><td>Health Alert - Stay Inside</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+let collecting=false,lastPm25=NaN,countdown=15,fetchInterval=null,countdownInterval=null,chart=null,mode='manual';
+
+document.querySelectorAll('input[name="mode"]').forEach(r=>r.addEventListener('change',e=>{
+  mode=e.target.value;
+  const btn=document.getElementById('startBtn');
+  btn.title=(mode==='auto')?'Hover to stop anytime':'';
+}));
+
+function createChart(){
+  const ctx=document.getElementById('chartCanvas').getContext('2d');
+  chart=new Chart(ctx,{type:'line',data:{labels:[],datasets:[
+    {label:'PM2.5', data:[], borderColor:'rgba(220,20,60,0.9)', backgroundColor:'rgba(220,20,60,0.05)', tension:0.2, pointRadius:2},
+    {label:'PM10', data:[], borderColor:'rgba(30,144,255,0.9)', backgroundColor:'rgba(30,144,255,0.05)', tension:0.2, pointRadius:2},
+    {label:'Predicted PM2.5', data:[], borderColor:'rgba(255,140,0,0.95)', borderDash:[6,4], backgroundColor:'rgba(255,140,0,0.03)', tension:0.2, pointRadius:3}
+  ]}, options:{responsive:true, maintainAspectRatio:false, scales:{y:{beginAtZero:true}}, plugins:{legend:{position:'top'}}}});
+}
+
+function updateChart(labels=[], pm25=[], pm10=[], pred=[]){
+  if(!chart) return;
+  chart.data.labels=labels;
+  chart.data.datasets[0].data=pm25;
+  chart.data.datasets[1].data=pm10;
+  chart.data.datasets[2].data=pred;
+  chart.update();
+}
+
+function getColor(val){
+  if(val<=12) return'green';
+  if(val<=35) return'yellow';
+  if(val<=55) return'orange';
+  if(val<=150) return'red';
+  return'purple';
+}
+
+async function fetchLiveOnce(){
+  try{
+    const res=await fetch('http://localhost:5000/api/live');
+    const data=await res.json();
+    const hist=data.history || {timestamps:[], pm25:[], pm10:[]};
+    const pm25_val=parseFloat(data.latest.pm25)||NaN;
+    const pm10_val=parseFloat(data.latest.pm10)||NaN;
+    const pred_val=parseFloat(data.latest.predicted_pm25)||NaN;
+
+    lastPm25=pm25_val;
+    document.getElementById('pm25').innerText=isNaN(pm25_val)?'—':pm25_val.toFixed(2);
+    document.getElementById('pm10').innerText=isNaN(pm10_val)?'—':pm10_val.toFixed(2);
+    document.getElementById('pred').innerText=isNaN(pred_val)?'—':pred_val.toFixed(2);
+    document.getElementById('last').innerText=data.latest.timestamp||'—';
+    document.getElementById('pm25').style.background=getColor(pm25_val);
+    document.getElementById('pm10').style.background=getColor(pm10_val);
+    document.getElementById('pred').style.background=getColor(pred_val);
+
+    const warnDiv=document.getElementById('warning');
+    if((!isNaN(pm25_val)&&pm25_val>55)||(!isNaN(pm10_val)&&pm10_val>154)){
+      warnDiv.style.display='block';
+      warnDiv.innerText='⚠ Air Quality Unhealthy!';
+      warnDiv.style.background=(pm25_val>150||pm10_val>254)?'purple':'red';
+    } else { warnDiv.style.display='none'; }
+
+    updateChart(hist.timestamps,hist.pm25,hist.pm10,hist.timestamps.map((_,i)=>(i===hist.timestamps.length-1?pred_val:null)));
+  }catch(e){console.error("Error fetching live",e);}
+}
+
+function autoBlinkAndRestart(){
+  const btn = document.getElementById('startBtn');
+  btn.disabled = true;
+  btn.innerText = 'RESTARTING';
+  btn.classList.remove('stop');
+  btn.classList.add('blink-restart');
+  document.getElementById('timer').innerText='Cycle complete';
+  setTimeout(()=>{document.getElementById('result-section').scrollIntoView({behavior:'smooth', block:'center'});},400);
+  setTimeout(()=>{btn.scrollIntoView({behavior:'smooth', block:'center'});},2600);
+  setTimeout(()=>{
+    btn.classList.remove('blink-restart');
+    btn.disabled = false;
+    btn.innerText = 'STARTED';
+    startCountdown();
+  }, 3000); // full 3 seconds of blinking
+}
+
+function startCountdown(){
+  if(collecting) return;
+  collecting=true;
+  countdown=15;
+  const btn=document.getElementById('startBtn');
+  btn.innerText='STARTED';
+  btn.classList.remove('stop', 'blink-restart');
+  btn.disabled = false;
+  fetchLiveOnce();
+  fetchInterval=setInterval(fetchLiveOnce,2000);
+  countdownInterval=setInterval(()=>{
+    countdown--;
+    document.getElementById('timer').innerText='Time Left: '+countdown+'s';
+    if(countdown<=0){
+      clearInterval(countdownInterval);
+      if(mode === 'auto'){
+        collecting=false;
+        clearInterval(fetchInterval);
+        highlightRow(lastPm25);
+        autoBlinkAndRestart();
+      }else{
+        btn.innerText='STOP';
+        btn.classList.add('stop');
+      }
+    }
+  },1000);
+}
+
+function stopCounting(autoNext=true){
+  collecting=false;
+  clearInterval(fetchInterval);
+  clearInterval(countdownInterval);
+  const btn=document.getElementById('startBtn');
+  btn.innerText='STOPPED';
+  btn.classList.remove('stop', 'blink-restart');
+  btn.disabled = false;
+  document.getElementById('timer').innerText='Cycle complete';
+  highlightRow(lastPm25);
+}
+
+document.getElementById('startBtn').addEventListener('mouseenter',()=>{
+  const btn=document.getElementById('startBtn');
+  if(mode==='auto' && collecting) btn.title='Stop Anytime';
+});
+document.getElementById('startBtn').addEventListener('mouseleave',()=>{
+  const btn=document.getElementById('startBtn');
+  btn.title='';
+});
+document.getElementById('startBtn').addEventListener('click',()=>{
+  const btn=document.getElementById('startBtn');
+  if(mode==='auto' && collecting){
+    stopCounting(false);
+  }else if(!collecting){
+    startCountdown();
+  }else if(btn.classList.contains('stop')){
+    stopCounting(false);
+  }
+});
+
+function highlightRow(val){
+  const rows={'green':'row-green','yellow':'row-yellow','orange':'row-orange','red':'row-red','purple':'row-purple'};
+  Object.values(rows).forEach(id=>document.getElementById(id).classList.remove('marked','green-glow','yellow-glow','orange-glow','red-glow','purple-glow'));
+  let id,glow;
+  if(val<=12){id='green'; glow='green-glow';}
+  else if(val<=35){id='yellow'; glow='yellow-glow';}
+  else if(val<=55){id='orange'; glow='orange-glow';}
+  else if(val<=150){id='red'; glow='red-glow';}
+  else{id='purple'; glow='purple-glow';}
+  const row=document.getElementById(rows[id]);
+  row.classList.add('marked',glow);
+  row.scrollIntoView({behavior:'smooth', block:'center'});
+}
+
+createChart();
+fetchLiveOnce();
+
+// PDF Export Logic
+document.getElementById('savePdfBtn').addEventListener('click', () => {
+  const exportSection = document.getElementById('exportpdf');
+  // Temporarily resize chart to render at max resolution for PDF
+  let chartCanvas = document.getElementById('chartCanvas');
+  let prevWidth = chartCanvas.style.width;
+  let prevHeight = chartCanvas.style.height;
+  chartCanvas.style.width = '1000px';
+  chartCanvas.style.height = '400px';
+  if (chart) chart.resize();
+
+  html2canvas(exportSection, {scale:2, useCORS:true}).then(canvas => {
+    // Restore chart size
+    chartCanvas.style.width = prevWidth;
+    chartCanvas.style.height = prevHeight;
+    if (chart) chart.resize();
+
+    const imgData = canvas.toDataURL('image/png');
+    const pdf = new window.jspdf.jsPDF({
+      orientation: 'p',
+      unit: 'pt',
+      format: 'a4'
+    });
+    // Resize for nearly full A4
+    const pageWidth = 595; // A4 pt width
+    const pageHeight = 842; // A4 pt height
+    // Scale image to page width (keep aspect)
+    const imgProps = { width: canvas.width, height: canvas.height };
+    const ratio = Math.min(pageWidth / imgProps.width, (pageHeight-16) / imgProps.height);
+    const pdfWidth = imgProps.width * ratio;
+    const pdfHeight = imgProps.height * ratio;
+
+    pdf.addImage(imgData, 'PNG', (pageWidth - pdfWidth) / 2, 8, pdfWidth, pdfHeight);
+    pdf.save('DEEPAIR_PM_Report.pdf');
+  });
+});
+</script>
+</body>
+</html>
